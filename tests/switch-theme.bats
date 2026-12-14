@@ -65,7 +65,7 @@ teardown() {
 }
 
 @test "falha de módulo restaura current" {
-    cat > "$TEST_ROOT/scripts/modules/kitty" <<'EOF'
+    cat > "$TEST_ROOT/scripts/modules/kitty_module" <<'EOF'
 #!/bin/sh
 set -eu
 action=${1:-}
@@ -77,7 +77,7 @@ if [ "$action" = rollback ]; then
 fi
 exit 2
 EOF
-    chmod +x "$TEST_ROOT/scripts/modules/kitty"
+    chmod +x "$TEST_ROOT/scripts/modules/kitty_module"
 
     run env \
         MOCK_ROLLBACK_MARKER="$TEST_ROOT/rollback.called" \
