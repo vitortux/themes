@@ -48,7 +48,13 @@ list_themes() {
     for theme_path in "$themes_root"/*; do
         [ -d "$theme_path" ] || continue
         [ -L "$theme_path" ] && continue
-        printf '%s\n' "${theme_path##*/}"
+
+        theme_name=${theme_path##*/}
+        case "$theme_name" in
+            scripts|tests) continue ;;
+        esac
+
+        printf '%s\n' "$theme_name"
     done | sort
 }
 
