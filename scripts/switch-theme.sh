@@ -5,7 +5,7 @@ set -eu
 scripts_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 themes_root=${THEMES_ROOT:-$(dirname -- "$scripts_dir")}
 modules_dir="$scripts_dir/modules"
-modules="kitty"
+modules=
 
 lock_dir=${XDG_RUNTIME_DIR:-$HOME/.cache}
 mkdir -p "$lock_dir"
@@ -19,6 +19,25 @@ fail() {
 command -v flock >/dev/null 2>&1 || fail "flock não encontrado."
 exec 9>"$lock_file"
 flock -n 9 || fail "Outro theme switch está em execução."
+
+discover_modules() {
+    modules=
+
+    [ -d "$modules_dir" ] || fail "Diretório de módulos não encontrado: $modules_dir"
+
+    for module_file in "$modules_dir"/*; do
+        [ -f "$module_file" ] || continue
+        [ -x "$module_file" ] || continue
+        [ ! -L "$module_file" ] || continue
+
+        module_name=${module_file##*/}
+        case "$module_name" in
+            *[!A-Za-z0-9_-]*|'') continue ;;
+        esac
+
+        modules="$modules $module_name"
+    done
+}
 
 show_usage() {
     printf 'Uso: theme-switch [nome-do-tema]\n' >&2
@@ -96,6 +115,8 @@ validate_theme() {
         *) fail "Tema fora de $themes_root: $selected_theme" ;;
     esac
 
+    supported_modules=
+
     for module in $modules; do
         validate_module "$module" ||
             fail "Módulo inválido ou inseguro: $module"
@@ -103,8 +124,8 @@ validate_theme() {
         "$modules_dir/$module" validate "$theme_dir" "$themes_root"
         module_status=$?
         case "$module_status" in
-            0) ;;
-            1) fail "Módulo inválido: $module não encontrou a configuração do tema." ;;
+            0) supported_modules="$supported_modules $module" ;;
+            1) continue ;;
             2) fail "Contrato inválido no módulo: $module." ;;
             *) fail "Módulo falhou de forma inesperada: $module (código $module_status)." ;;
         esac
@@ -122,7 +143,7 @@ activate_theme() {
     ln -sfnT "$selected_theme" "$themes_root/current" ||
         fail "Não foi possível ativar o tema."
 
-    for module in $modules; do
+    for module in $supported_modules; do
         if ! "$modules_dir/$module" apply "$theme_dir" "$themes_root"; then
             rollback_modules="$module $applied_modules"
 
@@ -144,6 +165,7 @@ activate_theme() {
 }
 
 main() {
+    discover_modules
     select_theme "$@"
     validate_theme
     activate_theme
