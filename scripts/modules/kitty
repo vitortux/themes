@@ -1,0 +1,93 @@
+#!/bin/sh
+
+set -eu
+
+action=${1:-}
+theme_dir=${2:-}
+themes_root=${3:-}
+
+if [ "$action" = validate ]; then
+    if [ -z "$theme_dir" ] || [ -z "$themes_root" ]; then
+        printf 'kitty: argumentos de validação ausentes\n' >&2
+        exit 2
+    fi
+
+    [ -f "$theme_dir/kitty/current-theme.conf" ] || {
+        printf 'kitty: configuração ausente em %s\n' "$theme_dir/kitty/current-theme.conf" >&2
+        exit 1
+    }
+
+    exit 0
+fi
+
+if [ "$action" = rollback ]; then
+    if [ -z "$theme_dir" ] || [ -z "$themes_root" ]; then
+        printf 'kitty: argumentos de rollback ausentes\n' >&2
+        exit 2
+    fi
+
+    [ -n "$theme_dir" ] || exit 2
+    previous_theme_dir=$(readlink -f "$theme_dir" 2>/dev/null) || exit 1
+    [ -f "$previous_theme_dir/kitty/current-theme.conf" ] || exit 1
+
+    found=0
+    reloaded=0
+    for pid in $(pgrep -u "$(id -u)" -x kitty 2>/dev/null); do
+        found=$((found + 1))
+        if kitten @ --to "unix:@kitty-$pid" \
+            load-config "$previous_theme_dir/kitty/current-theme.conf"; then
+            reloaded=$((reloaded + 1))
+        fi
+    done
+
+    [ "$found" -gt 0 ] || exit 1
+    [ "$reloaded" -eq "$found" ] || {
+        printf 'kitty: apenas %s de %s instâncias recarregaram no rollback\n' \
+            "$reloaded" "$found" >&2
+        exit 1
+    }
+    exit 0
+fi
+
+if [ "$action" = apply ]; then
+    if [ -z "$theme_dir" ] || [ -z "$themes_root" ]; then
+        printf 'kitty: argumentos de aplicação ausentes\n' >&2
+        exit 2
+    fi
+
+    [ -f "$theme_dir/kitty/current-theme.conf" ] || {
+        printf 'kitty: configuração ausente em %s\n' "$theme_dir/kitty/current-theme.conf" >&2
+        exit 1
+    }
+
+    [ -f "$themes_root/current/kitty/current-theme.conf" ] || {
+        printf 'kitty: tema ativo não ficou disponível em %s\n' "$themes_root/current/kitty/current-theme.conf" >&2
+        exit 1
+    }
+
+    found=0
+    reloaded=0
+    for pid in $(pgrep -u "$(id -u)" -x kitty 2>/dev/null); do
+        found=$((found + 1))
+        if kitten @ --to "unix:@kitty-$pid" \
+            load-config "$theme_dir/kitty/current-theme.conf"; then
+            reloaded=$((reloaded + 1))
+        fi
+    done
+
+    [ "$found" -gt 0 ] || {
+        printf 'kitty: nenhuma instância ativa encontrada\n' >&2
+        exit 1
+    }
+
+    [ "$reloaded" -eq "$found" ] || {
+        printf 'kitty: apenas %s de %s instâncias recarregaram\n' \
+            "$reloaded" "$found" >&2
+        exit 1
+    }
+
+    exit 0
+fi
+
+printf 'Uso: kitty {validate|apply} <theme-dir> <themes-root>\n' >&2
+exit 2
