@@ -8,7 +8,7 @@ make_test_root() {
         "$TEST_ROOT/scripts/modules" \
         "$TEST_ROOT/bin"
 
-    PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$BATS_TEST_FILENAME")/.." && pwd)
+    PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 
     cp "$PROJECT_ROOT/scripts/switch-theme.sh" "$TEST_ROOT/scripts/switch-theme.sh"
     cp "$PROJECT_ROOT/scripts/modules/kitty_module" "$TEST_ROOT/scripts/modules/kitty_module"

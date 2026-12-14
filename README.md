@@ -151,7 +151,7 @@ O backup deve ser um arquivo regular legível e não é sobrescrito. O módulo r
 Execute as suítes com Bats:
 
 ```sh
-bats tests
+bats -r tests
 ```
 
 Os testes criam diretórios temporários e mocks isolados. A suíte cobre a lógica central e os módulos Kitty e Waybar com mocks; não inicia aplicações reais nem confirma o reload visual.

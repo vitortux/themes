@@ -12,6 +12,23 @@ teardown() {
     clean_test_root
 }
 
+@test "list_themes não inclui scripts ou tests" {
+    mkdir -p "$TEST_ROOT/themes/scripts" "$TEST_ROOT/themes/tests"
+
+    function_dir="$TEST_ROOT/scripts"
+    list_output=$(awk '/^list_themes\(\) \{/{copy=1} copy{print} /^\}/{if(copy){exit}}' "$TEST_ROOT/scripts/switch-theme.sh" > "$TEST_ROOT/list_themes.sh")
+
+    run sh -c 'themes_root=$1
+. "$2"
+list_themes' sh "$TEST_ROOT/themes" "$TEST_ROOT/list_themes.sh"
+
+    assert_status 0
+    [[ "$output" != *scripts* ]]
+    [[ "$output" != *tests* ]]
+    [[ "$output" == *tokyo-night* ]]
+    [[ "$output" == *catppuccin-mocha* ]]
+}
+
 @test "tema sem Waybar continua ativando current" {
     make_mock_binaries
 
