@@ -12,7 +12,8 @@ make_test_root() {
 
     cp "$PROJECT_ROOT/scripts/switch-theme.sh" "$TEST_ROOT/scripts/switch-theme.sh"
     cp "$PROJECT_ROOT/scripts/modules/kitty_module" "$TEST_ROOT/scripts/modules/kitty_module"
-    chmod +x "$TEST_ROOT/scripts/switch-theme.sh" "$TEST_ROOT/scripts/modules/kitty_module"
+    cp "$PROJECT_ROOT/scripts/modules/waybar_module" "$TEST_ROOT/scripts/modules/waybar_module"
+    chmod +x "$TEST_ROOT/scripts/switch-theme.sh" "$TEST_ROOT/scripts/modules/kitty_module" "$TEST_ROOT/scripts/modules/waybar_module"
 
     printf 'background #1a1b26\n' > "$TEST_ROOT/themes/tokyo-night/kitty/current-theme.conf"
     printf 'background #1e1e2e\n' > "$TEST_ROOT/themes/catppuccin-mocha/kitty/current-theme.conf"
@@ -55,7 +56,14 @@ esac
 exit 0
 EOF
 
-    chmod +x "$TEST_ROOT/bin/pgrep" "$TEST_ROOT/bin/kitten"
+    cat > "$TEST_ROOT/bin/pkill" <<'EOF'
+#!/bin/sh
+[ -n "${MOCK_SIGNAL_LOG:-}" ] && printf '%s\n' "$*" >> "$MOCK_SIGNAL_LOG"
+[ "${MOCK_PKILL_FAIL:-0}" -eq 1 ] && exit 1
+exit 0
+EOF
+
+    chmod +x "$TEST_ROOT/bin/pgrep" "$TEST_ROOT/bin/kitten" "$TEST_ROOT/bin/pkill"
 }
 
 assert_status() {

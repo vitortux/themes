@@ -1,0 +1,186 @@
+#!/bin/sh
+
+set -eu
+
+action=${1:-}
+theme_dir=${2:-}
+themes_root=${3:-}
+waybar_dir=${WAYBAR_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/waybar}
+runtime_dir=${XDG_RUNTIME_DIR:-$HOME/.cache}
+state_file="$runtime_dir/theme-switch-waybar.state"
+files='config.jsonc style.css palette.css'
+
+fail() {
+    printf 'waybar: %s\n' "$*" >&2
+    exit 1
+}
+
+invalid() {
+    printf 'waybar: %s\n' "$*" >&2
+    exit 2
+}
+
+check_theme_files() {
+    [ ! -L "$theme_dir/waybar" ] || invalid "Diretório waybar não pode ser symlink."
+    if [ ! -d "$theme_dir/waybar" ]; then
+        [ ! -e "$theme_dir/waybar" ] || invalid "Diretório waybar inválido."
+        return 1
+    fi
+
+    for name in $files; do
+        file="$theme_dir/waybar/$name"
+        [ -f "$file" ] && [ ! -L "$file" ] ||
+            invalid "Arquivo ausente ou inválido: $file"
+    done
+}
+
+select_source() {
+    if check_theme_files; then
+        source_mode=theme
+    elif [ -f "$waybar_dir/config.jsonc.backup" ] &&
+         [ -r "$waybar_dir/config.jsonc.backup" ] &&
+         [ ! -L "$waybar_dir/config.jsonc.backup" ]; then
+        source_mode=base
+    else
+        printf 'waybar: tema sem Waybar e configuração base ausente ou inválida; mantendo configuração atual.\n' >&2
+        return 1
+    fi
+}
+
+is_managed_link() {
+    managed_target=$1
+    managed_name=$2
+    if [ "$managed_name" = config.jsonc ] &&
+       [ "$(readlink "$managed_target")" = config.jsonc.backup ]; then
+        return 0
+    fi
+
+    managed_real=$(readlink -f "$managed_target" 2>/dev/null) || return 1
+    case "$managed_real" in
+        "$themes_real"/*/waybar/"$managed_name") return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+check_targets() {
+    mkdir -p "$waybar_dir"
+    mkdir -p "$runtime_dir"
+    themes_real=$(CDPATH= cd -- "$themes_root" && pwd) || fail "Raiz de temas inválida."
+
+    for name in $files; do
+        target="$waybar_dir/$name"
+        if [ -L "$target" ]; then
+            is_managed_link "$target" "$name" ||
+                fail "Não vou substituir symlink não gerenciado: $target"
+        elif [ -e "$target" ]; then
+            fail "Não vou substituir arquivo real: $target (faça backup e mova-o primeiro)."
+        fi
+    done
+}
+
+save_state() {
+    umask 077
+    state_tmp=$(mktemp "$state_file.XXXXXX") || fail "Não foi possível salvar estado de rollback."
+
+    for name in $files; do
+        target="$waybar_dir/$name"
+        if [ -L "$target" ]; then
+            printf '%s\tlink\t%s\n' "$name" "$(readlink "$target")" >> "$state_tmp"
+        else
+            printf '%s\tmissing\t\n' "$name" >> "$state_tmp"
+        fi
+    done
+
+    mv -f "$state_tmp" "$state_file" || fail "Não foi possível salvar estado de rollback."
+}
+
+reload_waybar() {
+    command -v pgrep >/dev/null 2>&1 || fail "pgrep não encontrado."
+    command -v pkill >/dev/null 2>&1 || fail "pkill não encontrado."
+    pids=$(pgrep -u "$(id -u)" -x waybar 2>/dev/null || :)
+    [ -n "$pids" ] || return 0
+    pkill -USR2 -u "$(id -u)" -x waybar
+}
+
+restore_state() {
+    [ -f "$state_file" ] || return 0
+    themes_real=$(CDPATH= cd -- "$themes_root" && pwd) || fail "Raiz de temas inválida."
+
+    while IFS="$(printf '\t')" read -r name kind link_target; do
+        case "$name" in
+            config.jsonc|style.css|palette.css) ;;
+            *) fail "Estado de rollback inválido." ;;
+        esac
+
+        target="$waybar_dir/$name"
+        if [ -e "$target" ] && [ ! -L "$target" ]; then
+            fail "Não vou substituir arquivo real durante rollback: $target"
+        fi
+        if [ -L "$target" ]; then
+            is_managed_link "$target" "$name" ||
+                fail "Não vou substituir symlink não gerenciado durante rollback: $target"
+        fi
+
+        case "$kind" in
+            missing)
+                [ ! -L "$target" ] || rm -f -- "$target"
+                ;;
+            link)
+                [ -n "$link_target" ] || fail "Symlink anterior inválido: $target"
+                ln -sfnT -- "$link_target" "$target" || fail "Não foi possível restaurar $target"
+                ;;
+            *) fail "Estado de rollback inválido." ;;
+        esac
+    done < "$state_file"
+
+    rm -f -- "$state_file"
+}
+
+case "$action" in
+    validate|apply|rollback) ;;
+    *)
+        printf 'Uso: waybar {validate|apply|rollback} <theme-dir> <themes-root>\n' >&2
+        exit 2
+        ;;
+esac
+
+[ -n "$theme_dir" ] && [ -n "$themes_root" ] || {
+    printf 'waybar: argumentos ausentes\n' >&2
+    exit 2
+}
+
+if [ "$action" = validate ]; then
+    select_source
+    exit 0
+fi
+
+if [ "$action" = apply ]; then
+    mkdir -p "$runtime_dir"
+    rm -f -- "$state_file"
+    select_source
+    check_targets
+    save_state
+
+    if [ "$source_mode" = theme ]; then
+        for name in $files; do
+            ln -sfnT -- "$theme_dir/waybar/$name" "$waybar_dir/$name" ||
+                fail "Não foi possível criar symlink para $name"
+        done
+    else
+        ln -sfnT -- config.jsonc.backup "$waybar_dir/config.jsonc" ||
+            fail "Não foi possível ativar a configuração base."
+        for name in style.css palette.css; do
+            target="$waybar_dir/$name"
+            [ ! -L "$target" ] || rm -- "$target" ||
+                fail "Não foi possível remover symlink de $name"
+        done
+    fi
+
+    reload_waybar || fail "Falha ao enviar reload para Waybar."
+    exit 0
+fi
+
+if [ -f "$state_file" ]; then
+    restore_state
+    reload_waybar || fail "Falha ao enviar reload para Waybar no rollback."
+fi

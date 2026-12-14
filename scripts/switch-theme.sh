@@ -107,6 +107,9 @@ validate_theme() {
             ;;
     esac
 
+    [ -d "$themes_root/$selected_theme" ] ||
+        fail "Tema não encontrado: $selected_theme"
+
     theme_dir=$(readlink -f "$themes_root/$selected_theme" 2>/dev/null) ||
         fail "Tema não encontrado: $selected_theme"
 
@@ -121,8 +124,8 @@ validate_theme() {
         validate_module "$module" ||
             fail "Módulo inválido ou inseguro: $module"
 
-        "$modules_dir/$module" validate "$theme_dir" "$themes_root"
-        module_status=$?
+        module_status=0
+        "$modules_dir/$module" validate "$theme_dir" "$themes_root" || module_status=$?
         case "$module_status" in
             0) supported_modules="$supported_modules $module" ;;
             1) continue ;;
