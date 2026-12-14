@@ -15,16 +15,15 @@
 
 ## Testes
 
-- [ ] Criar teste mínimo para tema válido.
-- [ ] Criar teste mínimo para tema inexistente.
-- [ ] Criar teste mínimo para tema que não oferece suporte ao módulo Kitty.
-- [ ] Criar teste mínimo para módulo ausente ou inseguro.
-- [ ] Testar lock contra duas execuções simultâneas.
+- [x] Criar suíte Bats para tema válido e tema inexistente.
+- [x] Criar teste Bats para tema que não oferece suporte ao módulo Kitty.
+- [x] Criar teste Bats para módulo ausente ou inseguro.
+- [x] Criar testes Bats para lock e concorrência.
 
 ## Documentação
 
-- [ ] Criar um README curto com estrutura, uso e contrato dos módulos.
-- [ ] Documentar que `listen_on` requer reiniciar as instâncias existentes e que `load-config` confirma o comando recebido pelo Kitty.
+- [x] Criar README com estrutura, uso e contrato dos módulos.
+- [x] Documentar que `listen_on` requer reiniciar instâncias existentes e que `load-config` confirma o comando recebido pelo Kitty.
 - [x] O remote control já faz parte da implementação atual.
 
 ## Fora do escopo atual

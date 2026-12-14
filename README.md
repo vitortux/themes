@@ -136,13 +136,22 @@ O switcher considera sucesso apenas quando:
 - todas as instâncias encontradas retornaram sucesso;
 - o tema escolhido existe em `current`.
 
+## Testes
+
+Execute as suítes com Bats:
+
+```sh
+bats tests
+```
+
+Os testes criam diretórios temporários e mocks isolados. A suíte cobre 14 casos da lógica central e do módulo Kitty, mas não inicia instâncias reais nem confirma reload visual.
+
 ## Limitações atuais
 
 - somente o Kitty possui módulo;
 - módulos são considerados obrigatórios;
 - rollback externo não é garantido para novos módulos;
 - `stat -c` depende de implementação GNU;
-- não existe teste automatizado ainda;
 - geração por TOML/templates não está implementada;
 - o tema ativo precisa estar dentro de `~/.config/themes`.
 
