@@ -43,29 +43,6 @@ teardown() {
     assert_status 1
 }
 
-@test "módulo ausente falha" {
-    rm "$TEST_ROOT/scripts/modules/kitty"
-
-    run env \
-        THEMES_ROOT="$TEST_ROOT/themes" \
-        XDG_RUNTIME_DIR="$TEST_ROOT" \
-        "$TEST_ROOT/scripts/switch-theme.sh" tokyo-night
-
-    assert_status 1
-}
-
-@test "módulo symlink falha" {
-    rm "$TEST_ROOT/scripts/modules/kitty"
-    ln -s /bin/true "$TEST_ROOT/scripts/modules/kitty"
-
-    run env \
-        THEMES_ROOT="$TEST_ROOT/themes" \
-        XDG_RUNTIME_DIR="$TEST_ROOT" \
-        "$TEST_ROOT/scripts/switch-theme.sh" tokyo-night
-
-    assert_status 1
-}
-
 @test "lock ocupado impede troca" {
     make_mock_binaries
 

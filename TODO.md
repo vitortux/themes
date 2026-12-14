@@ -12,6 +12,7 @@
 - [ ] Remover completamente a dependência GNU `stat`; manter o owner check atual como substituto seguro até ser portabilizado.
 - [ ] Revisar a validação de módulos seguros. Módulo real, executável e pertencente ao usuário já são exigidos.
 - [ ] Considerar a remoção de locks ou de verificações se forem excessivas para o tamanho atual do projeto.
+- [ ] Implementar fallback para uma configuração default por módulo quando o tema não possuir esse módulo.
 
 ## Testes
 

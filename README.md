@@ -148,7 +148,7 @@ Os testes criam diretórios temporários e mocks isolados. A suíte cobre 14 cas
 
 ## Limitações atuais
 
-- somente o Kitty possui módulo;
+- somente o Kitty possui módulo neste momento;
 - módulos são considerados obrigatórios;
 - rollback externo não é garantido para novos módulos;
 - `stat -c` depende de implementação GNU;
